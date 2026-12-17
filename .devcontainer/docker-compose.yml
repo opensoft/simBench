@@ -5,7 +5,21 @@ services:
     init: true
     image: sim-bench:${USER:-brett}
     container_name: sim-bench
-    command: sleep infinity
+    # When the workspace projects mount is present, linked Git
+    # worktrees can also refer to it through the developer's home directory.
+    command:
+      - /bin/bash
+      - -ec
+      - |
+        projects=/workspace/projects
+        if [[ -d "$$projects" && ! "$$HOME/projects" -ef "$$projects" ]]; then
+          if [[ -e "$$HOME/projects" || -L "$$HOME/projects" ]]; then
+            echo "Cannot use $$HOME/projects for Git worktrees. Existing path differs from $$projects." >&2
+            exit 1
+          fi
+          ln -sT -- "$$projects" "$$HOME/projects"
+        fi
+        exec sleep infinity
     working_dir: /workspace
     environment:
       - JUPYTER_TOKEN=simbench
